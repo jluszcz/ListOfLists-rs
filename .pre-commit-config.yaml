@@ -30,3 +30,7 @@ repos:
         files: ^shared/
         args:
           - --tf-init-args=-backend=false
+          # Its own data dir: `.terraform/` may hold the S3 backend from an
+          # apply-time `terraform init`, which makes even `-backend=false`
+          # need AWS credentials.
+          - --env-vars=TF_DATA_DIR=.terraform-validate
