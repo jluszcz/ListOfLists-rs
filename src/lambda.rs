@@ -19,15 +19,15 @@ const MINIFY: bool = true;
 
 static INVALIDATION_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// Reused across a warm container's invocations, so AWS config and
-/// credentials resolve once rather than every run.
-struct Clients {
+/// Configuration and AWS clients, reused across a warm container's invocations
+/// so AWS config and credentials resolve once rather than every run.
+struct State {
     generator_bucket: String,
     s3: S3Client,
     cloudfront: CloudFrontClient,
 }
 
-impl Clients {
+impl State {
     async fn from_env() -> Result<Self> {
         let aws_config = aws::config(None).await;
 
@@ -44,23 +44,23 @@ impl Clients {
 async fn main() -> Result<(), lambda_runtime::Error> {
     // Built on first use, not here: `lambda::run` installs the TLS provider
     // the SDK clients need.
-    let clients = OnceCell::new();
+    let state = OnceCell::new();
 
     lambda::run(APP_NAME, module_path!(), false, |event| {
-        function(&clients, event)
+        function(&state, event)
     })
     .await
 }
 
 async fn function(
-    clients: &OnceCell<Clients>,
+    state: &OnceCell<State>,
     event: LambdaEvent<Value>,
 ) -> Result<Value, lambda_runtime::Error> {
-    let Clients {
+    let State {
         generator_bucket,
         s3: s3_client,
         cloudfront: cloudfront_client,
-    } = clients.get_or_try_init(Clients::from_env).await?;
+    } = state.get_or_try_init(State::from_env).await?;
 
     let event: S3Event = serde_json::from_value(event.payload)?;
 
