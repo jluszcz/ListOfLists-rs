@@ -152,7 +152,7 @@ resource "aws_lambda_permission" "allow_bucket" {
 }
 
 module "lambda" {
-  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.0.0"
+  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.2.0"
 
   name              = "list-of-lists"
   description       = "Generate list-of-lists sites"
