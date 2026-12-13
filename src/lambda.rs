@@ -13,23 +13,54 @@ use std::env;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OnceCell};
 
 const MINIFY: bool = true;
 
 static INVALIDATION_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-#[tokio::main]
-async fn main() -> Result<(), lambda_runtime::Error> {
-    lambda::run(APP_NAME, module_path!(), false, function).await
+/// Reused across a warm container's invocations, so AWS config and
+/// credentials resolve once rather than every run.
+struct Clients {
+    generator_bucket: String,
+    s3: S3Client,
+    cloudfront: CloudFrontClient,
 }
 
-async fn function(event: LambdaEvent<Value>) -> Result<Value, lambda_runtime::Error> {
-    let generator_bucket = env::var(list_of_lists::GENERATOR_BUCKET_VAR)?;
+impl Clients {
+    async fn from_env() -> Result<Self> {
+        let aws_config = aws::config(None).await;
 
-    let aws_config = aws::config(None).await;
-    let s3_client = S3Client::new(&aws_config);
-    let cloudfront_client = CloudFrontClient::new(&aws_config);
+        Ok(Self {
+            generator_bucket: env::var(list_of_lists::GENERATOR_BUCKET_VAR)
+                .with_context(|| format!("{} is not set", list_of_lists::GENERATOR_BUCKET_VAR))?,
+            s3: S3Client::new(&aws_config),
+            cloudfront: CloudFrontClient::new(&aws_config),
+        })
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), lambda_runtime::Error> {
+    // Built on first use, not here: `lambda::run` installs the TLS provider
+    // the SDK clients need.
+    let clients = OnceCell::new();
+
+    lambda::run(APP_NAME, module_path!(), false, |event| {
+        function(&clients, event)
+    })
+    .await
+}
+
+async fn function(
+    clients: &OnceCell<Clients>,
+    event: LambdaEvent<Value>,
+) -> Result<Value, lambda_runtime::Error> {
+    let Clients {
+        generator_bucket,
+        s3: s3_client,
+        cloudfront: cloudfront_client,
+    } = clients.get_or_try_init(Clients::from_env).await?;
 
     let event: S3Event = serde_json::from_value(event.payload)?;
 
@@ -52,7 +83,7 @@ async fn function(event: LambdaEvent<Value>) -> Result<Value, lambda_runtime::Er
     }
 
     if regenerate_all {
-        site_urls = s3util::list_keys(&s3_client, &generator_bucket, ".json")
+        site_urls = s3util::list_keys(s3_client, generator_bucket, ".json")
             .await?
             .into_iter()
             .filter_map(|k| k.strip_suffix(".json").map(String::from))
@@ -112,7 +143,7 @@ async fn function(event: LambdaEvent<Value>) -> Result<Value, lambda_runtime::Er
     // the same one. Lookups are serial because they share the cache mutex.
     let mut by_distribution: HashMap<String, Vec<String>> = HashMap::new();
     for site_url in &rendered_sites {
-        match distribution_id_for_alias(&cloudfront_client, site_url).await {
+        match distribution_id_for_alias(cloudfront_client, site_url).await {
             Ok(Some(distribution_id)) => by_distribution
                 .entry(distribution_id)
                 .or_default()
@@ -123,7 +154,7 @@ async fn function(event: LambdaEvent<Value>) -> Result<Value, lambda_runtime::Er
     }
 
     let invalidation_futures = by_distribution.iter().map(|(distribution_id, sites)| {
-        invalidate_distribution(&cloudfront_client, distribution_id, sites)
+        invalidate_distribution(cloudfront_client, distribution_id, sites)
     });
     let results = futures::future::join_all(invalidation_futures).await;
     let mut invalidation_failures = 0usize;
