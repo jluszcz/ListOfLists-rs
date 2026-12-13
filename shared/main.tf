@@ -18,10 +18,6 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
-data "aws_s3_bucket" "code_bucket" {
-  bucket = format("code-%s-%s-an", data.aws_caller_identity.current.account_id, var.aws_region)
-}
-
 data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
@@ -87,31 +83,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "generator" {
 
 # Lambda
 
-resource "aws_cloudwatch_log_group" "lambda" {
-  name              = "/aws/lambda/list-of-lists"
-  retention_in_days = "7"
-}
-
-data "aws_iam_policy_document" "lambda_assume_role" {
-  statement {
-    principals {
-      type        = "Service"
-      identifiers = ["lambda.amazonaws.com"]
-    }
-    actions = ["sts:AssumeRole"]
-  }
-}
-
-resource "aws_iam_role" "lambda" {
-  name               = "list-of-lists.lambda"
-  assume_role_policy = data.aws_iam_policy_document.lambda_assume_role.json
-}
-
-resource "aws_iam_role_policy_attachment" "basic_execution_role_attachment" {
-  role       = aws_iam_role.lambda.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
 data "aws_iam_policy_document" "s3" {
   statement {
     actions = ["s3:PutObject"]
@@ -137,7 +108,7 @@ resource "aws_iam_policy" "s3" {
 }
 
 resource "aws_iam_role_policy_attachment" "s3" {
-  role       = aws_iam_role.lambda.name
+  role       = module.lambda.role_name
   policy_arn = aws_iam_policy.s3.arn
 }
 
@@ -159,7 +130,7 @@ resource "aws_iam_policy" "cloudfront" {
 }
 
 resource "aws_iam_role_policy_attachment" "cloudfront" {
-  role       = aws_iam_role.lambda.name
+  role       = module.lambda.role_name
   policy_arn = aws_iam_policy.cloudfront.arn
 }
 
@@ -167,7 +138,7 @@ resource "aws_s3_bucket_notification" "notification" {
   bucket = aws_s3_bucket.generator.id
 
   lambda_function {
-    lambda_function_arn = aws_lambda_function.lambda.arn
+    lambda_function_arn = module.lambda.function_arn
     events              = ["s3:ObjectCreated:*"]
   }
 }
@@ -175,38 +146,57 @@ resource "aws_s3_bucket_notification" "notification" {
 resource "aws_lambda_permission" "allow_bucket" {
   statement_id  = "list-of-lists-allow-exec-from-s3"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.lambda.function_name
+  function_name = module.lambda.function_name
   principal     = "s3.amazonaws.com"
   source_arn    = aws_s3_bucket.generator.arn
 }
 
-resource "aws_lambda_function" "lambda" {
-  function_name = "list-of-lists"
-  s3_bucket     = data.aws_s3_bucket.code_bucket.bucket
-  s3_key        = "list-of-lists.zip"
-  role          = aws_iam_role.lambda.arn
-  architectures = ["arm64"]
-  runtime       = "provided.al2023"
-  handler       = "ignored"
-  publish       = false
-  description   = "Generate list-of-lists sites"
-  timeout       = 30
-  memory_size   = 128
+module "lambda" {
+  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.0.0"
 
-  lifecycle {
-    ignore_changes = [
-      # Code is deployed by GitHub Actions, not Terraform
-      s3_bucket,
-      s3_key,
-      s3_object_version,
-    ]
-  }
+  name              = "list-of-lists"
+  description       = "Generate list-of-lists sites"
+  github_repository = "jluszcz/ListOfLists-rs"
+  timeout           = 30
 
-  environment {
-    variables = {
-      LOL_GENERATOR_BUCKET = aws_s3_bucket.generator.bucket
-    }
+  environment = {
+    LOL_GENERATOR_BUCKET = aws_s3_bucket.generator.bucket
   }
+}
+
+moved {
+  from = aws_lambda_function.lambda
+  to   = module.lambda.aws_lambda_function.this
+}
+
+moved {
+  from = aws_cloudwatch_log_group.lambda
+  to   = module.lambda.aws_cloudwatch_log_group.this
+}
+
+moved {
+  from = aws_iam_role.lambda
+  to   = module.lambda.aws_iam_role.lambda
+}
+
+moved {
+  from = aws_iam_role_policy_attachment.basic_execution_role_attachment
+  to   = module.lambda.aws_iam_role_policy_attachment.basic_execution
+}
+
+moved {
+  from = aws_iam_policy.github_deploy
+  to   = module.lambda.aws_iam_policy.github_deploy
+}
+
+moved {
+  from = aws_iam_role.github_deploy
+  to   = module.lambda.aws_iam_role.github_deploy
+}
+
+moved {
+  from = aws_iam_role_policy_attachment.github_deploy
+  to   = module.lambda.aws_iam_role_policy_attachment.github_deploy
 }
 
 # GitHub Actions: upload index.template
@@ -236,12 +226,13 @@ resource "aws_iam_role" "github_update_template" {
         },
         Action = "sts:AssumeRoleWithWebIdentity",
         Condition = {
+          # Pinned to main, like lambda-utils' deploy role: update-index-template.yml
+          # runs only on pushes there, and any other branch could otherwise
+          # re-render every site.
           StringEquals = {
             "token.actions.githubusercontent.com:aud" : "sts.amazonaws.com"
+            "token.actions.githubusercontent.com:sub" : "repo:jluszcz/ListOfLists-rs:ref:refs/heads/main"
           }
-          StringLike = {
-            "token.actions.githubusercontent.com:sub" : "repo:jluszcz/ListOfLists-rs:*"
-          },
         }
       }
     ]
@@ -251,56 +242,4 @@ resource "aws_iam_role" "github_update_template" {
 resource "aws_iam_role_policy_attachment" "github_update_template" {
   role       = aws_iam_role.github_update_template.name
   policy_arn = aws_iam_policy.github_update_template.arn
-}
-
-# GitHub Actions: deploy Lambda code
-
-data "aws_iam_policy_document" "github_deploy" {
-  statement {
-    # GetObject too: update-function-code makes Lambda fetch the artifact with
-    # the caller's credentials, not the function's execution role.
-    actions   = ["s3:PutObject", "s3:GetObject"]
-    resources = ["${data.aws_s3_bucket.code_bucket.arn}/list-of-lists.zip"]
-  }
-
-  # GetFunction backs the `aws lambda wait function-updated-v2` in deploy-lambda.yml.
-  statement {
-    actions   = ["lambda:UpdateFunctionCode", "lambda:GetFunction"]
-    resources = [aws_lambda_function.lambda.arn]
-  }
-}
-
-resource "aws_iam_policy" "github_deploy" {
-  name   = "list-of-lists.github-deploy"
-  policy = data.aws_iam_policy_document.github_deploy.json
-}
-
-resource "aws_iam_role" "github_deploy" {
-  name = "list-of-lists.github-deploy"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17",
-    Statement = [
-      {
-        Effect = "Allow",
-        Principal = {
-          Federated = data.aws_iam_openid_connect_provider.github.arn
-        },
-        Action = "sts:AssumeRoleWithWebIdentity",
-        Condition = {
-          StringEquals = {
-            "token.actions.githubusercontent.com:aud" : "sts.amazonaws.com"
-          }
-          StringLike = {
-            "token.actions.githubusercontent.com:sub" : "repo:jluszcz/ListOfLists-rs:*"
-          },
-        }
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "github_deploy" {
-  role       = aws_iam_role.github_deploy.name
-  policy_arn = aws_iam_policy.github_deploy.arn
 }
