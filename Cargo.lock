@@ -2052,7 +2052,7 @@ dependencies = [
 [[package]]
 name = "jluszcz_rust_utils"
 version = "0.1.0"
-source = "git+https://github.com/jluszcz/rust-utils#f3ccbc0014f7465ba83cc0e8468b4b18322e0ed6"
+source = "git+https://github.com/jluszcz/rust-utils#cbf4549336d2d6a463a5a8062827016d7014469d"
 dependencies = [
  "anyhow",
  "aws-config",
@@ -2064,6 +2064,7 @@ dependencies = [
  "rustc_version",
  "rustls",
  "serde",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -3993,6 +3994,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tracing-log"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee855f1f400bd0e5c02d150ae5de3840039a3f54b025156404e34c23c03f47c3"
+dependencies = [
+ "log",
+ "once_cell",
+ "tracing-core",
+]
+
+[[package]]
 name = "tracing-serde"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4017,6 +4029,7 @@ dependencies = [
  "thread_local",
  "tracing",
  "tracing-core",
+ "tracing-log",
  "tracing-serde",
 ]
 
