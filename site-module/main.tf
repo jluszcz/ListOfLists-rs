@@ -257,3 +257,26 @@ resource "aws_iam_role_policy_attachment" "github_update" {
   role       = aws_iam_role.github_update.name
   policy_arn = aws_iam_policy.github_update.arn
 }
+
+# Generator Lambda: invalidate this site's distribution
+
+# Granted here rather than in shared/, which can't name the distributions, so
+# the generator can invalidate list sites and nothing else in the account. Inline
+# rather than an attached managed policy: a role holds at most 10 (20 with a
+# quota increase) attachments, and every site adds one grant.
+data "aws_iam_role" "generator" {
+  name = "list-of-lists.lambda"
+}
+
+data "aws_iam_policy_document" "generator_invalidation" {
+  statement {
+    actions   = ["cloudfront:CreateInvalidation"]
+    resources = [aws_cloudfront_distribution.site.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "generator_invalidation" {
+  name   = "${var.site_name}.cloudfront-invalidation"
+  role   = data.aws_iam_role.generator.name
+  policy = data.aws_iam_policy_document.generator_invalidation.json
+}
