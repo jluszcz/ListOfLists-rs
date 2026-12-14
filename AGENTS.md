@@ -47,4 +47,4 @@ Each directory carries a gitignored direnv `.envrc`: `cd` into it and run `terra
 The function, its execution role and log group, its errors alarm and the GitHub deploy role come from the
 [`lambda-utils`](https://github.com/jluszcz/lambda-utils) Terraform module; only this function's own policies and
 triggers are declared in `shared/`. The deploy role trusts `refs/heads/main` only, so a workflow on any other branch cannot
-assume it; the same holds for the `list-of-lists.github-update` role. The alarm mails the account's `alarms` SNS topic, which lives in the AmazonWebServices repo.
+assume it; the same holds for the `list-of-lists.github-update` role and each site's `<site_name>.github-update` role. The alarm mails the account's `alarms` SNS topic, which lives in the AmazonWebServices repo.
