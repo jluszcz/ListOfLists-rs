@@ -112,14 +112,12 @@ resource "aws_iam_role_policy_attachment" "s3" {
   policy_arn = aws_iam_policy.s3.arn
 }
 
+# CreateInvalidation is granted per distribution by each site (site-module), so
+# this role can invalidate list sites and nothing else. ListDistributions, which
+# finds a site's distribution by alias, can't be scoped to a resource.
 data "aws_iam_policy_document" "cloudfront" {
   statement {
     actions   = ["cloudfront:ListDistributions"]
-    resources = ["*"]
-  }
-
-  statement {
-    actions   = ["cloudfront:CreateInvalidation"]
     resources = ["*"]
   }
 }
