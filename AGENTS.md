@@ -39,7 +39,8 @@ behind a hidden one, escaping-sensitive text); keep it in step with the data mod
 
 `shared/`, `site-module/` and each `sites/<site_url>/` are independent root modules (the module has none of its
 own). **`sites/` is gitignored** so individual site identities never enter the repo; scaffold one with
-`scripts/new-site.sh`.
+`scripts/new-site.sh`. Each site grants the shared `list-of-lists.lambda` role `cloudfront:CreateInvalidation` on its own
+distribution, because `shared/` can't name the distributions; a new site's pages stay stale after a render until it is applied.
 
 Each directory carries a gitignored direnv `.envrc`: `cd` into it and run `terraform` there — no
 `-backend-config` or workspace switching. On a new machine, `direnv allow` once per directory.
