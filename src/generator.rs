@@ -389,6 +389,30 @@ mod test {
     }
 
     #[test]
+    fn index_template_supports_color_modes() {
+        let list_of_lists: ListOfLists =
+            serde_json::from_str(EXAMPLE_LIST).expect("example list must deserialize");
+
+        let rendered = render_index_template(&list_of_lists);
+
+        for theme in ["light", "dark", "auto"] {
+            let option = format!(r#"data-bs-theme-value="{theme}""#);
+            assert_eq!(rendered.matches(&option).count(), 1, "{rendered}");
+        }
+
+        let set_theme = rendered
+            .find("document.documentElement.setAttribute('data-bs-theme'")
+            .expect("theme should be applied to the root element");
+        let stylesheet = rendered
+            .find(r#"<link rel="stylesheet""#)
+            .expect("stylesheet should render");
+        assert!(
+            set_theme < stylesheet,
+            "theme must be applied before first paint: {rendered}"
+        );
+    }
+
+    #[test]
     fn index_template_renders_a_minimal_site() {
         // No description and no footer — every optional branch skipped.
         let list_of_lists: ListOfLists = serde_json::from_str(

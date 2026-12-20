@@ -89,6 +89,12 @@ The `footer` object supports `imports` and `links`. Use `imports` to inject `<sc
 libraries), and `links` to render footer icons. The `icon` field is passed as a CSS class, so it works with
 both [Bootstrap Icons](https://icons.getbootstrap.com) and [Font Awesome](https://fontawesome.com).
 
+### Color Modes
+
+Sites use Bootstrap's [color modes](https://getbootstrap.com/docs/5.3/customize/color-modes/). Pages follow the visitor's
+system light/dark preference by default; the navbar's theme menu overrides it with Light or Dark, or returns to Auto, and
+the choice is remembered in the browser.
+
 ## Local Development
 
 Files are read from `buckets/{generator_bucket}/` when running locally (default: `buckets/generator/`). The directory

@@ -7,6 +7,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#212529">
 
+    <!-- Runs before the stylesheet so a dark page never flashes light -->
+    <script>
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+        // Storage access throws when the browser blocks site data; the choice then lasts for this page view only
+        let theme = 'auto';
+        try {
+            theme = localStorage.getItem('theme') || 'auto';
+        } catch {}
+
+        const applyTheme = () => {
+            const resolved = theme === 'auto' ? (prefersDark.matches ? 'dark' : 'light') : theme;
+            document.documentElement.setAttribute('data-bs-theme', resolved);
+        };
+
+        applyTheme();
+        prefersDark.addEventListener('change', applyTheme);
+    </script>
+
     <!-- Preconnect to external domains for performance -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
@@ -88,11 +107,22 @@
     </script>
 </head>
 <body class="d-flex flex-column min-vh-100">
-    <nav class="navbar navbar-expand-lg bg-dark navbar-dark sticky-top" aria-label="Main navigation">
+    <nav class="navbar navbar-expand-lg bg-dark border-bottom border-body sticky-top" data-bs-theme="dark" aria-label="Main navigation">
         <div class="container-fluid">
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
+            <div class="dropdown order-lg-last ms-auto">
+                <button class="btn btn-dark dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <svg class="align-text-bottom" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 15A7 7 0 1 0 8 1zm0 1A8 8 0 1 1 8 0a8 8 0 0 1 0 16"/></svg>
+                    <span class="visually-hidden">Color theme</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                {%- for theme in ['light', 'dark', 'auto'] %}
+                    <li><button class="dropdown-item" type="button" data-bs-theme-value="{{ theme }}" aria-pressed="false">{{ theme | title }}</button></li>
+                {%- endfor %}
+                </ul>
+            </div>
             <div class="collapse navbar-collapse" id="navbarContent">
                 <ul class="navbar-nav nav" role="tablist" aria-label="List categories">
                 {%- for list_item in lists if not list_item['hidden'] %}
@@ -126,7 +156,7 @@
     </main>
 
     {%- if footer %}
-    <footer class="footer bg-dark sticky-bottom mt-auto" aria-label="Site footer">
+    <footer class="footer bg-dark border-top border-body sticky-bottom mt-auto" data-bs-theme="dark" aria-label="Site footer">
         <div class="container-fluid">
             {%- for link in footer['links'] %}
             <a class="fs-4 me-3 link-light" href="{{ link.url }}" {%- if link.title %} title="{{ link.title }}"{%- endif %} target="_blank" rel="noopener noreferrer"><i class="{{ link.icon }}"></i></a>
@@ -148,6 +178,29 @@
                 });
             });
         });
+
+        const themeButtons = document.querySelectorAll('[data-bs-theme-value]');
+
+        const showActiveTheme = () => {
+            themeButtons.forEach((button) => {
+                const active = button.getAttribute('data-bs-theme-value') === theme;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-pressed', String(active));
+            });
+        };
+
+        themeButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                theme = button.getAttribute('data-bs-theme-value');
+                try {
+                    localStorage.setItem('theme', theme);
+                } catch {}
+                applyTheme();
+                showActiveTheme();
+            });
+        });
+
+        showActiveTheme();
 
         // Enhance keyboard navigation for tabs
         document.addEventListener('keydown', function(event) {
