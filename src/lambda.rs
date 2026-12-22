@@ -124,18 +124,15 @@ async fn function(
     let render_results = futures::future::join_all(render_futures).await;
 
     let mut rendered_sites: Vec<String> = Vec::new();
-    let mut render_failures = 0usize;
+    let mut failed_renders: Vec<String> = Vec::new();
     for (site_url, result) in site_urls.iter().zip(render_results) {
         match result {
             Ok(()) => rendered_sites.push(site_url.clone()),
             Err(err) => {
                 warn!("Failed to render {site_url}: {err:#}");
-                render_failures += 1;
+                failed_renders.push(site_url.clone());
             }
         }
-    }
-    if rendered_sites.is_empty() {
-        return Err(anyhow!("all {render_failures} site render(s) failed").into());
     }
 
     // Group rendered sites by distribution_id so we issue one invalidation per
@@ -173,7 +170,26 @@ async fn function(
         by_distribution.len(),
     );
 
+    fail_if_any_render_failed(&failed_renders)?;
     Ok(json!({}))
+}
+
+/// Fails the invocation if any site didn't render, once the others have been
+/// rendered and invalidated: the function's errors alarm sees only failed
+/// invocations, and that site stays out of date until something renders it.
+///
+/// A failed invalidation is only logged. The new page is already in S3 and is
+/// served once the cached copy expires.
+fn fail_if_any_render_failed(failed_renders: &[String]) -> Result<()> {
+    if failed_renders.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow!(
+            "{} site render(s) failed: {}",
+            failed_renders.len(),
+            failed_renders.join(", ")
+        ))
+    }
 }
 
 async fn invalidate_distribution(
@@ -275,4 +291,24 @@ async fn list_distribution_aliases(client: &CloudFrontClient) -> Result<HashMap<
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn test_no_failed_renders_is_success() {
+        assert!(fail_if_any_render_failed(&[]).is_ok());
+    }
+
+    #[test]
+    fn test_failed_renders_fail_the_invocation_and_are_named() {
+        let failed = vec!["a.example.com".to_string(), "b.example.com".to_string()];
+
+        let message = fail_if_any_render_failed(&failed).unwrap_err().to_string();
+
+        assert!(message.contains("a.example.com"), "{message}");
+        assert!(message.contains("b.example.com"), "{message}");
+    }
 }
