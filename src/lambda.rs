@@ -13,7 +13,7 @@ use std::env;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tokio::sync::{Mutex, OnceCell};
+use tokio::sync::Mutex;
 
 const MINIFY: bool = true;
 
@@ -42,25 +42,18 @@ impl State {
 
 #[tokio::main]
 async fn main() -> Result<(), lambda_runtime::Error> {
-    // Built on first use, not here: `lambda::run` installs the TLS provider
-    // the SDK clients need.
-    let state = OnceCell::new();
-
-    lambda::run(APP_NAME, module_path!(), false, |event| {
-        function(&state, event)
-    })
-    .await
+    lambda::run_with_state(APP_NAME, module_path!(), false, State::from_env, function).await
 }
 
 async fn function(
-    state: &OnceCell<State>,
+    state: &State,
     event: LambdaEvent<Value>,
 ) -> Result<Value, lambda_runtime::Error> {
     let State {
         generator_bucket,
         s3: s3_client,
         cloudfront: cloudfront_client,
-    } = state.get_or_try_init(State::from_env).await?;
+    } = state;
 
     let event: S3Event = serde_json::from_value(event.payload)?;
 
