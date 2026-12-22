@@ -1,9 +1,11 @@
 *zip
 .claude/
 .envrc
-.terraform*
+.terraform-validate/
+.terraform/
 /.idea
 /rendered/
+/site-module/.terraform.lock.hcl
 /sites/
 /target
 bootstrap

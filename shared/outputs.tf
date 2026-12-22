@@ -1,7 +1,7 @@
 output "generator_bucket_name" {
-  value = aws_s3_bucket.generator.bucket
+  value = module.generator_bucket.id
 }
 
 output "generator_bucket_arn" {
-  value = aws_s3_bucket.generator.arn
+  value = module.generator_bucket.arn
 }

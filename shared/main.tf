@@ -1,4 +1,14 @@
 terraform {
+  # 1.11 is the floor for lambda-utils, which uses write-only arguments.
+  required_version = ">= 1.11"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.37"
+    }
+  }
+
   backend "s3" {
     bucket       = "jluszcz-tf-state"
     key          = "list-of-lists/shared"
@@ -24,61 +34,36 @@ data "aws_iam_openid_connect_provider" "github" {
 
 # Generator bucket
 
-resource "aws_s3_bucket" "generator" {
+module "generator_bucket" {
+  source = "git::https://github.com/jluszcz/s3-bucket-utils.git?ref=v1.0.0"
+
   bucket           = format("list-of-lists-%s-%s-an", data.aws_caller_identity.current.account_id, var.aws_region)
   bucket_namespace = "account-regional"
 }
 
-resource "aws_s3_bucket_public_access_block" "generator" {
-  bucket = aws_s3_bucket.generator.id
-
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
+moved {
+  from = aws_s3_bucket.generator
+  to   = module.generator_bucket.aws_s3_bucket.this
 }
 
-resource "aws_s3_bucket_versioning" "generator" {
-  bucket = aws_s3_bucket.generator.id
-  versioning_configuration {
-    status = "Enabled"
-  }
+moved {
+  from = aws_s3_bucket_public_access_block.generator
+  to   = module.generator_bucket.aws_s3_bucket_public_access_block.this
 }
 
-resource "aws_s3_bucket_lifecycle_configuration" "generator" {
-  depends_on = [aws_s3_bucket_versioning.generator]
-
-  bucket = aws_s3_bucket.generator.id
-
-  rule {
-    id = "expire-noncurrent"
-
-    noncurrent_version_expiration {
-      noncurrent_days = 30
-    }
-
-    status = "Enabled"
-  }
-
-  rule {
-    id     = "abort-mpu"
-    status = "Enabled"
-
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 7
-    }
-  }
+moved {
+  from = aws_s3_bucket_server_side_encryption_configuration.generator
+  to   = module.generator_bucket.aws_s3_bucket_server_side_encryption_configuration.this
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "generator" {
-  bucket = aws_s3_bucket.generator.id
+moved {
+  from = aws_s3_bucket_lifecycle_configuration.generator
+  to   = module.generator_bucket.aws_s3_bucket_lifecycle_configuration.this
+}
 
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "aws:kms"
-    }
-    bucket_key_enabled = true
-  }
+moved {
+  from = aws_s3_bucket_versioning.generator
+  to   = module.generator_bucket.aws_s3_bucket_versioning.this[0]
 }
 
 # Lambda
@@ -93,12 +78,12 @@ data "aws_iam_policy_document" "s3" {
 
   statement {
     actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.generator.arn}/*"]
+    resources = ["${module.generator_bucket.arn}/*"]
   }
 
   statement {
     actions   = ["s3:ListBucket"]
-    resources = ["${aws_s3_bucket.generator.arn}"]
+    resources = ["${module.generator_bucket.arn}"]
   }
 }
 
@@ -133,7 +118,7 @@ resource "aws_iam_role_policy_attachment" "cloudfront" {
 }
 
 resource "aws_s3_bucket_notification" "notification" {
-  bucket = aws_s3_bucket.generator.id
+  bucket = module.generator_bucket.id
 
   lambda_function {
     lambda_function_arn = module.lambda.function_arn
@@ -146,11 +131,11 @@ resource "aws_lambda_permission" "allow_bucket" {
   action        = "lambda:InvokeFunction"
   function_name = module.lambda.function_name
   principal     = "s3.amazonaws.com"
-  source_arn    = aws_s3_bucket.generator.arn
+  source_arn    = module.generator_bucket.arn
 }
 
 module "lambda" {
-  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.2.0"
+  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.3.0"
 
   name              = "list-of-lists"
   description       = "Generate list-of-lists sites"
@@ -158,7 +143,7 @@ module "lambda" {
   timeout           = 30
 
   environment = {
-    LOL_GENERATOR_BUCKET = aws_s3_bucket.generator.bucket
+    LOL_GENERATOR_BUCKET = module.generator_bucket.id
   }
 }
 
@@ -202,7 +187,7 @@ moved {
 data "aws_iam_policy_document" "github_update_template" {
   statement {
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.generator.arn}/index.template"]
+    resources = ["${module.generator_bucket.arn}/index.template"]
   }
 }
 
