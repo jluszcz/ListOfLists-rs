@@ -1,4 +1,14 @@
 terraform {
+  # 1.11 is the floor for lambda-utils, which uses write-only arguments.
+  required_version = ">= 1.11"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.37"
+    }
+  }
+
   backend "s3" {
     bucket       = "jluszcz-tf-state"
     key          = "list-of-lists/shared"
@@ -150,7 +160,7 @@ resource "aws_lambda_permission" "allow_bucket" {
 }
 
 module "lambda" {
-  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.2.0"
+  source = "git::https://github.com/jluszcz/lambda-utils.git?ref=v1.3.0"
 
   name              = "list-of-lists"
   description       = "Generate list-of-lists sites"
