@@ -171,9 +171,9 @@ The Lambda function triggers automatically on S3 object changes:
   using a shared parsed template.
 
 After each render, the Lambda issues a CloudFront invalidation for `/index.html` on the distribution whose aliases
-include the site URL. Distribution lookups are cached for the lifetime of the warm container. Invalidation failures are
-logged but do not fail the Lambda; the new `index.html` is already in S3 and will be served once the existing cache
-entry expires.
+include the site URL. Distribution lookups are cached for the lifetime of the warm container. A failed
+render, distribution lookup or invalidation doesn't stop the other sites, but it does fail the invocation once they are
+done, so Lambda retries it and the errors alarm fires. A site with no matching distribution is only logged.
 
 ### Lambda IAM
 
