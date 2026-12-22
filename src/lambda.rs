@@ -124,13 +124,13 @@ async fn function(
     let render_results = futures::future::join_all(render_futures).await;
 
     let mut rendered_sites: Vec<String> = Vec::new();
-    let mut failures: Vec<String> = Vec::new();
+    let mut failed_renders: Vec<String> = Vec::new();
     for (site_url, result) in site_urls.iter().zip(render_results) {
         match result {
             Ok(()) => rendered_sites.push(site_url.clone()),
             Err(err) => {
                 warn!("Failed to render {site_url}: {err:#}");
-                failures.push(format!("render of {site_url}"));
+                failed_renders.push(site_url.clone());
             }
         }
     }
@@ -146,10 +146,7 @@ async fn function(
                 .or_default()
                 .push(site_url.clone()),
             Ok(None) => warn!("No CloudFront distribution found with alias {site_url}"),
-            Err(err) => {
-                warn!("CloudFront lookup failed for {site_url}: {err:#}");
-                failures.push(format!("CloudFront lookup for {site_url}"));
-            }
+            Err(err) => warn!("CloudFront lookup failed for {site_url}: {err:#}"),
         }
     }
 
@@ -162,7 +159,6 @@ async fn function(
         if let Err(err) = result {
             warn!("CloudFront invalidation failed for distribution {distribution_id}: {err:#}");
             invalidation_failures += 1;
-            failures.push(format!("invalidation of distribution {distribution_id}"));
         }
     }
 
@@ -174,21 +170,24 @@ async fn function(
         by_distribution.len(),
     );
 
-    fail_if_any(&failures)?;
+    fail_if_any_render_failed(&failed_renders)?;
     Ok(json!({}))
 }
 
-/// Fails the invocation if any step did, once the rest have run: the function's
-/// errors alarm sees only failed invocations, and Lambda's retry repeats steps
-/// that are all safe to repeat.
-fn fail_if_any(failures: &[String]) -> Result<()> {
-    if failures.is_empty() {
+/// Fails the invocation if any site didn't render, once the others have been
+/// rendered and invalidated: the function's errors alarm sees only failed
+/// invocations, and that site stays out of date until something renders it.
+///
+/// A failed invalidation is only logged. The new page is already in S3 and is
+/// served once the cached copy expires.
+fn fail_if_any_render_failed(failed_renders: &[String]) -> Result<()> {
+    if failed_renders.is_empty() {
         Ok(())
     } else {
         Err(anyhow!(
-            "{} step(s) failed: {}",
-            failures.len(),
-            failures.join(", ")
+            "{} site render(s) failed: {}",
+            failed_renders.len(),
+            failed_renders.join(", ")
         ))
     }
 }
@@ -299,20 +298,17 @@ mod test {
     use super::*;
 
     #[test]
-    fn test_no_failures_is_success() {
-        assert!(fail_if_any(&[]).is_ok());
+    fn test_no_failed_renders_is_success() {
+        assert!(fail_if_any_render_failed(&[]).is_ok());
     }
 
     #[test]
-    fn test_any_failure_fails_the_invocation_and_names_it() {
-        let failures = vec![
-            "render of a.example.com".to_string(),
-            "invalidation of distribution E123".to_string(),
-        ];
+    fn test_failed_renders_fail_the_invocation_and_are_named() {
+        let failed = vec!["a.example.com".to_string(), "b.example.com".to_string()];
 
-        let message = fail_if_any(&failures).unwrap_err().to_string();
+        let message = fail_if_any_render_failed(&failed).unwrap_err().to_string();
 
-        assert!(message.contains("render of a.example.com"), "{message}");
-        assert!(message.contains("distribution E123"), "{message}");
+        assert!(message.contains("a.example.com"), "{message}");
+        assert!(message.contains("b.example.com"), "{message}");
     }
 }
