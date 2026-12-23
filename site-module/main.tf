@@ -167,6 +167,29 @@ resource "aws_cloudfront_origin_access_control" "site_distribution_oac" {
   signing_protocol                  = "sigv4"
 }
 
+resource "aws_cloudfront_response_headers_policy" "site" {
+  name    = var.site_name
+  comment = "Security headers for ${var.site_name}"
+
+  security_headers_config {
+    # Browsers remember this and refuse plain HTTP until it lapses, so max-age
+    # is also how long a site would stay unreachable if it ever lost HTTPS.
+    strict_transport_security {
+      access_control_max_age_sec = 2592000 # 30 days
+      override                   = true
+    }
+
+    content_type_options {
+      override = true
+    }
+
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+  }
+}
+
 resource "aws_cloudfront_distribution" "site" {
   origin {
     domain_name              = aws_s3_bucket.site.bucket_domain_name
@@ -185,6 +208,8 @@ resource "aws_cloudfront_distribution" "site" {
     allowed_methods  = ["GET", "HEAD"]
     cached_methods   = ["GET", "HEAD"]
     target_origin_id = "site_bucket_origin"
+
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
 
     forwarded_values {
       query_string = false
