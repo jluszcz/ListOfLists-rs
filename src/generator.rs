@@ -15,6 +15,12 @@ use tokio::fs;
 pub const SITE_INDEX_TEMPLATE: &str = "index.template";
 const SITE_INDEX: &str = "index.html";
 
+// Browsers revalidate on every visit, because an invalidation can't reach them. CloudFront keeps
+// the page for a day, because an invalidation follows each render; the day bounds how long the old
+// page is served if one fails. `no-cache` would instead leave the edge lifetime to the
+// distribution's minimum TTL.
+const HTML_CACHE_CONTROL: &str = "public, max-age=0, s-maxage=86400";
+
 const DIV_ID_SAFE: &str = "div_id_safe";
 const OPTIMIZE_IMPORT: &str = "optimize_import";
 
@@ -86,7 +92,17 @@ impl Io {
                 s3_client,
                 site_bucket,
                 ..
-            } => s3util::put(s3_client, site_bucket, target, "text/html", content).await,
+            } => {
+                s3util::put(
+                    s3_client,
+                    site_bucket,
+                    target,
+                    "text/html",
+                    HTML_CACHE_CONTROL,
+                    content,
+                )
+                .await
+            }
 
             Io::LocalFile { site_path, .. } => {
                 let path = site_path.join(target);
@@ -241,6 +257,8 @@ pub async fn update_site(
 #[cfg(test)]
 mod test {
     use super::*;
+    use aws_sdk_s3::operation::put_object::PutObjectOutput;
+    use aws_smithy_mocks::{mock, mock_client};
 
     #[test]
     fn test_div_id_safe() {
@@ -315,6 +333,29 @@ mod test {
         assert_eq!(input, inner_optimize_import(input));
     }
 
+    #[tokio::test]
+    async fn test_html_upload_is_revalidated_by_browsers_and_cached_at_the_edge() -> Result<()> {
+        let put_html = mock!(aws_sdk_s3::Client::put_object)
+            .match_requests(|req| {
+                req.bucket() == Some("example.com")
+                    && req.key() == Some(SITE_INDEX)
+                    && req.content_type() == Some("text/html")
+                    && req.cache_control() == Some("public, max-age=0, s-maxage=86400")
+            })
+            .then_output(|| PutObjectOutput::builder().build());
+        let s3_client = mock_client!(aws_sdk_s3, [&put_html]);
+        let io = Io::new(
+            "example.com".to_string(),
+            "generator".to_string(),
+            Some(s3_client),
+        );
+
+        io.write(SITE_INDEX, b"<html></html>".to_vec()).await?;
+
+        assert_eq!(put_html.num_calls(), 1);
+        Ok(())
+    }
+
     // The template ships as a separate S3 object rather than being compiled in,
     // so nothing else in the build ever parses it. Uploading a broken one breaks
     // every site the generator renders.
@@ -386,6 +427,34 @@ mod test {
             rendered.contains(r#"<i class="fa-solid fa-house"></i>"#),
             "footer link icon should render: {rendered}"
         );
+    }
+
+    #[test]
+    fn index_template_inlines_known_footer_icons() {
+        let list_of_lists: ListOfLists = serde_json::from_str(
+            r#"{
+                "title": "Icons",
+                "lists": [{"title": "Only", "list": ["x"]}],
+                "footer": {"links": [
+                    {"url": "https://example.com/1", "icon": "fa-brands fa-github"},
+                    {"url": "https://example.com/2", "icon": "fa-brands fa-letterboxd"},
+                    {"url": "https://example.com/3", "icon": "\"><b>unknown"}
+                ]}
+            }"#,
+        )
+        .expect("list must deserialize");
+
+        let rendered = render_index_template(&list_of_lists);
+
+        assert_eq!(
+            rendered.matches(r#"<svg class="footer-icon""#).count(),
+            2,
+            "{rendered}"
+        );
+        assert!(!rendered.contains("fa-brands"), "{rendered}");
+        // Any other icon is left as a class for a footer import to draw.
+        assert_eq!(rendered.matches("<i class=").count(), 1, "{rendered}");
+        assert!(!rendered.contains("<b>unknown"), "{rendered}");
     }
 
     #[test]

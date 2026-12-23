@@ -46,9 +46,6 @@ ListOfLists generates a static website, hosted on AWS in an S3 bucket, from a JS
     }
   ],
   "footer": {
-    "imports": [
-      "<script src=\"https://kit.fontawesome.com/deadbeef.js\" crossorigin=\"anonymous\"></script>"
-    ],
     "links": [
       {
         "url": "https://github.com/jluszcz/ListOfLists-rs",
@@ -85,9 +82,15 @@ The generator rejects input that would produce a degenerate page:
 
 ### Footers
 
-The `footer` object supports `imports` and `links`. Use `imports` to inject `<script>` or `<link>` tags (e.g. for icon
-libraries), and `links` to render footer icons. The `icon` field is passed as a CSS class, so it works with
-both [Bootstrap Icons](https://icons.getbootstrap.com) and [Font Awesome](https://fontawesome.com).
+The `footer` object supports `links` and `imports`. Use `links` to render footer icons. These `icon` values are drawn by
+SVGs inlined in `index.template` and need no import:
+
+- `fa-brands fa-github`
+- `fa-brands fa-letterboxd`
+
+Any other `icon` value is passed through as a CSS class, so it works with both
+[Bootstrap Icons](https://icons.getbootstrap.com) and [Font Awesome](https://fontawesome.com). Use `imports` to inject the
+`<script>` or `<link>` tag that loads such a library.
 
 ### Color Modes
 
@@ -175,6 +178,9 @@ include the site URL. Distribution lookups are cached for the lifetime of the wa
 site that rendered is invalidated even if another site failed. Invalidation failures are logged but do not fail the
 Lambda; the new `index.html` is already in S3 and will be served once the existing cache entry expires. A failed render
 does fail the Lambda, after the other sites are done, so it is retried and the errors alarm fires.
+
+The HTML is uploaded with `Cache-Control: public, max-age=0, s-maxage=86400`: browsers revalidate on every visit, and
+CloudFront keeps the page until it is invalidated, or for a day at most.
 
 ### Lambda IAM
 
