@@ -92,6 +92,8 @@ Any other `icon` value is passed through as a CSS class, so it works with both
 [Bootstrap Icons](https://icons.getbootstrap.com) and [Font Awesome](https://fontawesome.com). Use `imports` to inject the
 `<script>` or `<link>` tag that loads such a library.
 
+Give each link a `title`: it is the icon's tooltip and its name for screen readers. A link without one is named by its URL.
+
 ### Color Modes
 
 Sites use Bootstrap's [color modes](https://getbootstrap.com/docs/5.3/customize/color-modes/). Pages follow the visitor's
