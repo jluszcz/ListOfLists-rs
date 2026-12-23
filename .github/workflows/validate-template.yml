@@ -22,4 +22,6 @@ jobs:
         run: scripts/render-fixtures.sh rendered
 
       - name: Validate HTML/CSS
-        run: npx --yes vnu-jar@26.11.19 --also-check-css --Werror rendered
+        run: |
+          npm ci --prefix .github/vnu
+          .github/vnu/node_modules/.bin/vnu --also-check-css --Werror rendered

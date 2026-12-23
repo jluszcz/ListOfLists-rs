@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "devDependencies": {
+    "vnu-jar": "26.12.22"
+  }
+}

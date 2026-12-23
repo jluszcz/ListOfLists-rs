@@ -10,3 +10,4 @@
 /target
 bootstrap
 buckets/
+node_modules/
