@@ -198,6 +198,14 @@ pub fn build_environment(template: &str) -> Result<Environment<'_>> {
     Ok(env)
 }
 
+fn minify_site(site: &str) -> Vec<u8> {
+    let mut cfg = Cfg::new();
+    cfg.minify_css = true;
+    cfg.minify_js = true;
+
+    minify_html::minify(site.as_bytes(), &cfg)
+}
+
 pub async fn render_site(
     io: &Io,
     env: &Environment<'_>,
@@ -220,11 +228,7 @@ pub async fn render_site(
         let original_size = site.len();
         debug!("Minifying {SITE_INDEX} for {site_url} (original size: {original_size})");
 
-        let mut cfg = Cfg::new();
-        cfg.minify_css = true;
-        cfg.minify_js = true;
-
-        let site = minify_html::minify(site.as_bytes(), &cfg);
+        let site = minify_site(&site);
 
         debug!(
             "Minified {SITE_INDEX} for {site_url}: {:.1}% (new size: {})",
@@ -455,6 +459,18 @@ mod test {
         // Any other icon is left as a class for a footer import to draw.
         assert_eq!(rendered.matches("<i class=").count(), 1, "{rendered}");
         assert!(!rendered.contains("<b>unknown"), "{rendered}");
+
+        // The icons' CC BY license requires the served page, which is minified, to credit them.
+        let minified = String::from_utf8(minify_site(&rendered)).expect("page must be UTF-8");
+        assert_eq!(
+            minified
+                .matches(
+                    "<metadata>Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com"
+                )
+                .count(),
+            2,
+            "{minified}"
+        );
     }
 
     #[test]
