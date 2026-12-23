@@ -82,14 +82,28 @@ resource "aws_s3_bucket_policy" "site" {
   policy = data.aws_iam_policy_document.site.json
 }
 
+locals {
+  images_dir = "${path.module}/../buckets/${var.site_url}/images"
+}
+
+# Favicons are cached as immutable, so a new icon needs a new filename. Every favicon*.ico is
+# uploaded so the old and new names coexist while cached pages still point at the old one.
 resource "aws_s3_object" "favicon" {
-  count         = fileexists("${path.module}/../buckets/${var.site_url}/images/favicon.ico") ? 1 : 0
+  for_each = fileset(local.images_dir, "favicon*.ico")
+
   bucket        = aws_s3_bucket.site.id
-  key           = "images/favicon.ico"
-  source        = "${path.module}/../buckets/${var.site_url}/images/favicon.ico"
-  etag          = filemd5("${path.module}/../buckets/${var.site_url}/images/favicon.ico")
+  key           = "images/${each.value}"
+  source        = "${local.images_dir}/${each.value}"
+  etag          = filemd5("${local.images_dir}/${each.value}")
   content_type  = "image/x-icon"
   cache_control = "public, max-age=31536000, immutable"
+}
+
+# Without this, the count-to-for_each switch plans a destroy and a create of the same S3 key,
+# and the destroy can land last.
+moved {
+  from = aws_s3_object.favicon[0]
+  to   = aws_s3_object.favicon["favicon.ico"]
 }
 
 # TLS certificate (must be in us-east-1 for CloudFront)
