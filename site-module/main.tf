@@ -50,18 +50,30 @@ resource "aws_s3_bucket_public_access_block" "site" {
   restrict_public_buckets = true
 }
 
-resource "aws_s3_bucket_website_configuration" "site" {
-  bucket = aws_s3_bucket.site.id
-
-  index_document {
-    suffix = "index.html"
-  }
-}
-
 data "aws_iam_policy_document" "site" {
   statement {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.site.arn}/*"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+
+      values = [aws_cloudfront_distribution.site.arn]
+    }
+  }
+
+  # Without this, S3 answers a request for a missing key with 403 rather than 404. It
+  # doesn't expose a listing: the default root object answers "/", and the cache policy
+  # drops the query strings that S3's list API needs.
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.site.arn]
 
     principals {
       type        = "Service"
@@ -158,10 +170,36 @@ resource "aws_route53_record" "record" {
   }
 }
 
+resource "aws_route53_record" "record_ipv6" {
+  zone_id         = aws_route53_zone.zone.zone_id
+  name            = var.site_url
+  type            = "AAAA"
+  allow_overwrite = true
+
+  alias {
+    name                   = aws_cloudfront_distribution.site.domain_name
+    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
 resource "aws_route53_record" "record_www" {
   zone_id         = aws_route53_zone.zone.zone_id
   name            = "www.${var.site_url}"
   type            = "A"
+  allow_overwrite = true
+
+  alias {
+    name                   = aws_cloudfront_distribution.site.domain_name
+    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+resource "aws_route53_record" "record_www_ipv6" {
+  zone_id         = aws_route53_zone.zone.zone_id
+  name            = "www.${var.site_url}"
+  type            = "AAAA"
   allow_overwrite = true
 
   alias {
