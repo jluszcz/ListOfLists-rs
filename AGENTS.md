@@ -38,8 +38,11 @@ behind a hidden one, escaping-sensitive text); keep it in step with the data mod
 
 Common footer icons are inlined because an icon kit costs visitors hundreds of KB to draw one or two glyphs. Prefer
 adding an icon to the template's `inline_icons` over a `footer.imports` entry, copying the path from
-[Simple Icons](https://simpleicons.org): its CC0 license needs no attribution in the page. The keys are Font Awesome
-class names, so a site's JSON works the same whether an icon is inlined or drawn by an imported kit.
+[Font Awesome Free](https://fontawesome.com/search?ic=free) at the version the template's credit names. The keys are Font
+Awesome class names, so a site's JSON works the same whether an icon is inlined or drawn by an imported kit.
+
+The icons are CC BY 4.0, so the served page has to carry the credit. It must stay a `<metadata>` element inside each SVG:
+`minify-html` strips every HTML comment, `<!--!` included.
 
 ## Terraform
 
