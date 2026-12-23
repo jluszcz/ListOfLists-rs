@@ -167,6 +167,13 @@ resource "aws_cloudfront_origin_access_control" "site_distribution_oac" {
   signing_protocol                  = "sigv4"
 }
 
+# Caches Brotli and gzip variants, and takes each object's lifetime from its
+# own Cache-Control, up to a year. The generator invalidates only /index.html,
+# so replacing any other object, such as the favicon, needs an invalidation by hand.
+data "aws_cloudfront_cache_policy" "caching_optimized" {
+  name = "Managed-CachingOptimized"
+}
+
 resource "aws_cloudfront_response_headers_policy" "site" {
   name    = var.site_name
   comment = "Security headers for ${var.site_name}"
@@ -209,21 +216,10 @@ resource "aws_cloudfront_distribution" "site" {
     cached_methods   = ["GET", "HEAD"]
     target_origin_id = "site_bucket_origin"
 
+    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
-
-    forwarded_values {
-      query_string = false
-
-      cookies {
-        forward = "none"
-      }
-    }
-
-    viewer_protocol_policy = "redirect-to-https"
-    min_ttl                = 3600
-    default_ttl            = 86400
-    max_ttl                = 604800
-    compress               = true
+    viewer_protocol_policy     = "redirect-to-https"
+    compress                   = true
   }
 
   price_class = "PriceClass_All"
