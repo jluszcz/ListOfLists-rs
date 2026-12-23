@@ -86,7 +86,7 @@
     </style>
 
     <title>{{ title }}</title>
-    <link rel="icon" href="images/favicon.ico">
+    <link rel="icon" href="images/favicon-v2.ico">
 
     <!-- Enhanced SEO and Social Media Meta Tags -->
     <link rel="canonical" href="https://{{ site_url }}/">
