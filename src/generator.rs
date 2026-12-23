@@ -424,7 +424,7 @@ mod test {
             "footer import should render deferred: {rendered}"
         );
         assert!(
-            rendered.contains(r#"<i class="fa-solid fa-house"></i>"#),
+            rendered.contains(r#"<i class="fa-solid fa-house" aria-hidden="true"></i>"#),
             "footer link icon should render: {rendered}"
         );
     }
@@ -455,6 +455,46 @@ mod test {
         // Any other icon is left as a class for a footer import to draw.
         assert_eq!(rendered.matches("<i class=").count(), 1, "{rendered}");
         assert!(!rendered.contains("<b>unknown"), "{rendered}");
+    }
+
+    #[test]
+    fn index_template_names_every_footer_link() {
+        let list_of_lists: ListOfLists = serde_json::from_str(
+            r#"{
+                "title": "Links",
+                "lists": [{"title": "Only", "list": ["x"]}],
+                "footer": {"links": [
+                    {"url": "https://example.com/1", "icon": "fa-brands fa-github", "title": "GitHub"},
+                    {"url": "https://example.com/2", "icon": "fa-brands fa-github"}
+                ]}
+            }"#,
+        )
+        .expect("list must deserialize");
+
+        let rendered = render_index_template(&list_of_lists);
+
+        assert!(rendered.contains(r#" title="GitHub""#), "{rendered}");
+        // minijinja escapes "/" in attribute values
+        assert!(
+            rendered.contains(r#" title="https:&#x2f;&#x2f;example.com&#x2f;2""#),
+            "a link without a title should be named by its URL: {rendered}"
+        );
+    }
+
+    #[test]
+    fn index_template_tabs_do_not_toggle_the_menu() {
+        let list_of_lists: ListOfLists =
+            serde_json::from_str(EXAMPLE_LIST).expect("example list must deserialize");
+
+        let rendered = render_index_template(&list_of_lists);
+
+        // Only the hamburger button may toggle the menu: a toggle around the tabs also fires at
+        // widths where the menu is always open.
+        assert_eq!(
+            rendered.matches(r#"data-bs-toggle="collapse""#).count(),
+            1,
+            "{rendered}"
+        );
     }
 
     #[test]

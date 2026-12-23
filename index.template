@@ -72,11 +72,6 @@
             }
         }
 
-        /* Smooth scrolling for tab content */
-        .tab-content {
-            scroll-behavior: smooth;
-        }
-
         /* The box Font Awesome gives its icons, so inlined icons match ones an imported kit draws */
         .footer-icon {
             width: 1.25em;
@@ -104,12 +99,7 @@
       "@context": "https://schema.org",
       "@type": "WebPage",
       "name": {{ title | tojson }},
-      "description": {{ page_description | tojson }},
-      "mainEntity": {
-        "@type": "ItemList",
-        "name": {{ title | tojson }},
-        "numberOfItems": {{ lists | rejectattr('hidden') | length }}
-      }
+      "description": {{ page_description | tojson }}
     }
     </script>
 </head>
@@ -134,9 +124,7 @@
                 <ul class="navbar-nav nav" role="tablist" aria-label="List categories">
                 {%- for list_item in lists if not list_item['hidden'] %}
                     <li class="nav-item" role="presentation">
-                        <span data-bs-toggle="collapse" data-bs-target="#navbarContent">
-                            <a class="nav-link {{ 'active' if loop.first else '' }}" id="nav-link-{{ list_item['title'] | div_id_safe }}" data-bs-toggle="tab" href="#tab_{{ list_item['title'] | div_id_safe }}" role="tab" aria-controls="tab_{{ list_item['title'] | div_id_safe }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ list_item['title'] }}</a>
-                        </span>
+                        <a class="nav-link {{ 'active' if loop.first else '' }}" id="nav-link-{{ list_item['title'] | div_id_safe }}" data-bs-toggle="tab" href="#tab_{{ list_item['title'] | div_id_safe }}" role="tab" aria-controls="tab_{{ list_item['title'] | div_id_safe }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ list_item['title'] }}</a>
                     </li>
                 {%- endfor %}
                 </ul>
@@ -173,14 +161,13 @@
         <div class="container-fluid">
             {%- for link in footer['links'] %}
             {%- set icon = inline_icons[link.icon] %}
-            <a class="fs-4 me-3 link-light" href="{{ link.url }}" {%- if link.title %} title="{{ link.title }}"{%- endif %} target="_blank" rel="noopener noreferrer">{% if icon %}<svg class="footer-icon" fill="currentColor" viewBox="{{ icon.view_box }}" aria-hidden="true"><path d="{{ icon.path }}"/></svg>{% else %}<i class="{{ link.icon }}"></i>{% endif %}</a>
+            <a class="fs-4 me-3 link-light" href="{{ link.url }}" title="{{ link.title or link.url }}" target="_blank" rel="noopener noreferrer">{% if icon %}<svg class="footer-icon" fill="currentColor" viewBox="{{ icon.view_box }}" aria-hidden="true"><path d="{{ icon.path }}"/></svg>{% else %}<i class="{{ link.icon }}" aria-hidden="true"></i>{% endif %}</a>
             {%- endfor %}
         </div>
     </footer>
     {%- endif %}
 
-    <script defer src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/Zjvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r" crossorigin="anonymous"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.min.js" integrity="sha384-89aa4glufciPv46aKltztWQEmk+Tu9W2RhzXr6VcnUUEub7F8+06RcL2RYLCOHUq" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
 
     <script>
         // Bootstrap manages tooltip aria-describedby wiring itself
@@ -191,6 +178,14 @@
                     fallbackPlacements: ['top', 'bottom', 'left']
                 });
             });
+        });
+
+        // Hiding only an open menu leaves the always-visible desktop one alone
+        const menu = document.getElementById('navbarContent');
+        menu.addEventListener('click', (event) => {
+            if (event.target.closest('.nav-link') && menu.classList.contains('show')) {
+                bootstrap.Collapse.getOrCreateInstance(menu, { toggle: false }).hide();
+            }
         });
 
         const themeButtons = document.querySelectorAll('[data-bs-theme-value]');
