@@ -178,6 +178,7 @@ pub mod s3util {
         bucket_name: &str,
         object_name: &str,
         content_type: &str,
+        cache_control: &str,
         data: Vec<u8>,
     ) -> Result<()> {
         debug!("Uploading {bucket_name}:{object_name} to S3");
@@ -186,6 +187,7 @@ pub mod s3util {
             .bucket(bucket_name)
             .key(object_name)
             .content_type(content_type)
+            .cache_control(cache_control)
             .body(ByteStream::from(Bytes::from(data)))
             .send()
             .await

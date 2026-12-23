@@ -176,6 +176,9 @@ site that rendered is invalidated even if another site failed. Invalidation fail
 Lambda; the new `index.html` is already in S3 and will be served once the existing cache entry expires. A failed render
 does fail the Lambda, after the other sites are done, so it is retried and the errors alarm fires.
 
+The HTML is uploaded with `Cache-Control: public, max-age=0, s-maxage=86400`: browsers revalidate on every visit, and
+CloudFront keeps the page until it is invalidated, or for a day at most.
+
 ### Lambda IAM
 
 The Lambda role (defined in `shared/main.tf`) requires:
