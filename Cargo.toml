@@ -34,3 +34,7 @@ path = "src/main.rs"
 [[bin]]
 name = "lambda"
 path = "src/lambda.rs"
+
+[dev-dependencies]
+aws-sdk-s3 = { version = "1", default-features = false, features = ["test-util"] }
+aws-smithy-mocks = "0.2"
