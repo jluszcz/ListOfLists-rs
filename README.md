@@ -127,7 +127,7 @@ cargo run --bin main -- --site-url <site_url>
 The Terraform configuration is split into two parts, each with its own backend state:
 
 - `shared/` — account-wide resources (generator bucket, Lambda, shared IAM roles). Apply once per AWS account.
-- `site/` — per-site resources (site bucket, CloudFront, Route53, ACM, GitHub OIDC role). Apply once per site.
+- `site-module/` — per-site resources (site bucket, CloudFront, Route53, ACM, GitHub OIDC role). Apply once per site.
 
 ### Shared Infrastructure
 
@@ -188,9 +188,10 @@ The Lambda role (defined in `shared/main.tf`) requires:
 
 - `s3:GetObject` and `s3:ListBucket` on the generator bucket.
 - `s3:PutObject` on `arn:aws:s3:::*/index.html` (broad by design — see comment in `shared/main.tf`).
-- `cloudfront:ListDistributions` and `cloudfront:CreateInvalidation` (resource `*`) for the post-render invalidation.
+- `cloudfront:ListDistributions` (resource `*`, as it can't be scoped) to find a site's distribution by its alias.
 
-Re-apply `shared/` Terraform when upgrading from a version without CloudFront permissions.
+Each site's Terraform (`site-module/`) grants the role `cloudfront:CreateInvalidation` on that site's own distribution, for
+the post-render invalidation. Until a new site is applied, its pages stay stale after a render.
 
 A site's own repo can automate uploading `${LOL_SITE_URL}.json` to the generator bucket with
 [GitHub Actions](https://github.com/features/actions), assuming the `*.github-update` role created by `site-module`.
