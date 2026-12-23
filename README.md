@@ -46,9 +46,6 @@ ListOfLists generates a static website, hosted on AWS in an S3 bucket, from a JS
     }
   ],
   "footer": {
-    "imports": [
-      "<script src=\"https://kit.fontawesome.com/deadbeef.js\" crossorigin=\"anonymous\"></script>"
-    ],
     "links": [
       {
         "url": "https://github.com/jluszcz/ListOfLists-rs",
@@ -85,9 +82,15 @@ The generator rejects input that would produce a degenerate page:
 
 ### Footers
 
-The `footer` object supports `imports` and `links`. Use `imports` to inject `<script>` or `<link>` tags (e.g. for icon
-libraries), and `links` to render footer icons. The `icon` field is passed as a CSS class, so it works with
-both [Bootstrap Icons](https://icons.getbootstrap.com) and [Font Awesome](https://fontawesome.com).
+The `footer` object supports `links` and `imports`. Use `links` to render footer icons. These `icon` values are drawn by
+SVGs inlined in `index.template` and need no import:
+
+- `fa-brands fa-github`
+- `fa-brands fa-letterboxd`
+
+Any other `icon` value is passed through as a CSS class, so it works with both
+[Bootstrap Icons](https://icons.getbootstrap.com) and [Font Awesome](https://fontawesome.com). Use `imports` to inject the
+`<script>` or `<link>` tag that loads such a library.
 
 ### Color Modes
 

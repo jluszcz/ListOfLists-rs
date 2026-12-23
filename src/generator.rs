@@ -430,6 +430,34 @@ mod test {
     }
 
     #[test]
+    fn index_template_inlines_known_footer_icons() {
+        let list_of_lists: ListOfLists = serde_json::from_str(
+            r#"{
+                "title": "Icons",
+                "lists": [{"title": "Only", "list": ["x"]}],
+                "footer": {"links": [
+                    {"url": "https://example.com/1", "icon": "fa-brands fa-github"},
+                    {"url": "https://example.com/2", "icon": "fa-brands fa-letterboxd"},
+                    {"url": "https://example.com/3", "icon": "\"><b>unknown"}
+                ]}
+            }"#,
+        )
+        .expect("list must deserialize");
+
+        let rendered = render_index_template(&list_of_lists);
+
+        assert_eq!(
+            rendered.matches(r#"<svg class="footer-icon""#).count(),
+            2,
+            "{rendered}"
+        );
+        assert!(!rendered.contains("fa-brands"), "{rendered}");
+        // Any other icon is left as a class for a footer import to draw.
+        assert_eq!(rendered.matches("<i class=").count(), 1, "{rendered}");
+        assert!(!rendered.contains("<b>unknown"), "{rendered}");
+    }
+
+    #[test]
     fn index_template_supports_color_modes() {
         let list_of_lists: ListOfLists =
             serde_json::from_str(EXAMPLE_LIST).expect("example list must deserialize");

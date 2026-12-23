@@ -36,6 +36,11 @@ only guard in front of that, which is why `index.template` is in CI's push paths
 `tests/fixtures/example.com.json` is shaped like the production sites (footer imports and links, visible lists
 behind a hidden one, escaping-sensitive text); keep it in step with the data model.
 
+Common footer icons are inlined because an icon kit costs visitors hundreds of KB to draw one or two glyphs. Prefer
+adding an icon to the template's `inline_icons` over a `footer.imports` entry, copying the path from
+[Simple Icons](https://simpleicons.org): its CC0 license needs no attribution in the page. The keys are Font Awesome
+class names, so a site's JSON works the same whether an icon is inlined or drawn by an imported kit.
+
 ## Terraform
 
 `shared/`, `site-module/` and each `sites/<site_url>/` are independent root modules (the module has none of its
