@@ -43,6 +43,11 @@ own). **`sites/` is gitignored** so individual site identities never enter the r
 `scripts/new-site.sh`. Each site grants the shared `list-of-lists.lambda` role `cloudfront:CreateInvalidation` on its own
 distribution, because `shared/` can't name the distributions; a new site's pages stay stale after a render until it is applied.
 
+The favicon filename in the template is shared by every site and served `immutable`, so changing an icon means a new
+filename, not new content under the old one. A version query is no substitute: CloudFront leaves it out of the cache key,
+so the edge would answer with the old icon and browsers would keep it for a year. Merging ships the template, so
+`terraform apply` the new file for every site *before* merging the rename.
+
 Each directory carries a gitignored direnv `.envrc`: `cd` into it and run `terraform` there — no
 `-backend-config` or workspace switching. On a new machine, `direnv allow` once per directory.
 
