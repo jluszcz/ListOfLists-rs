@@ -9,8 +9,8 @@
 # Usage:
 #   scripts/render-fixtures.sh <out_dir>
 #
-# CI validates the output with vnu-jar; see .github/workflows/validate-template.yml for the pinned version and
-# flags to run locally (needs Java).
+# CI validates the output with vnu-jar; see .github/workflows/validate-template.yml for the
+# commands to run locally (needs Java).
 
 set -euo pipefail
 

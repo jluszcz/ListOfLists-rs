@@ -20,6 +20,16 @@ updates:
           - "*"
     assignees:
       - "jluszcz"
+  - package-ecosystem: "npm"
+    directory: "/.github/vnu"
+    schedule:
+      interval: "monthly"
+    groups:
+      all-npm:
+        patterns:
+          - "*"
+    assignees:
+      - "jluszcz"
   - package-ecosystem: "terraform"
     directory: "/shared"
     schedule:

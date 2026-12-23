@@ -7,7 +7,7 @@ This file provides guidance to AI coding agents when working with code in this r
 - `cargo clippy --all-targets -- -D warnings` - lint as CI does
 - `pre-commit run --all-files` - the commit gate
 - `scripts/render-fixtures.sh rendered` - render `index.template` against every fixture with minification on. To
-  validate locally, run the `npx vnu-jar` command from `.github/workflows/validate-template.yml` against
+  validate locally, run the `vnu-jar` commands from `.github/workflows/validate-template.yml` against
   `rendered` (needs Java).
 
 CI runs on `ubuntu-24.04-arm` against `aarch64-unknown-linux-musl` via the shared `jluszcz/github-utils`
@@ -17,8 +17,9 @@ workflows; on a push to `main` it also deploys the Lambda. Terraform is never *a
 validated without a caller, and every caller lives under the gitignored `/sites/`.
 
 Template validation gates both the template's S3 upload and the Lambda deploy, so invalid rendered output never
-ships. Dependabot does not bump its `vnu-jar` pin. The fixtures and render script are absent from `ci.yml`'s
-`on.push.paths` for the same reason as Terraform below; the PR trigger still runs the check on every PR.
+ships. `vnu-jar` is pinned in `.github/vnu/package.json` rather than inline in the workflow because Dependabot only
+bumps versions it finds in a manifest. The fixtures and render script are absent from `ci.yml`'s `on.push.paths` for
+the same reason as Terraform below; the PR trigger still runs the check on every PR.
 
 The Terraform check is deliberately absent from `on.push.paths`. That filter gates the *whole* workflow, and `package`/`deploy` are gated only by `if: github.event_name == 'push'` — listing `.tf` there would make a Terraform-only push to `main` deploy the Lambda. The `pull_request` trigger has no path filter, so the check still runs on every PR, which is where it gates.
 
