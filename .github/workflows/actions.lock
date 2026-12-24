@@ -6,9 +6,7 @@ workflows:
     '.github/workflows/actions-lock.yml': []
     '.github/workflows/auto-merge.yml': []
     '.github/workflows/ci.yml': []
-    '.github/workflows/claude-code-review.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'anthropics/claude-code-action@v1.0.298'
+    '.github/workflows/claude-code-review.yml': []
     '.github/workflows/claude.yml':
         - 'actions/checkout@v7.0.1'
         - 'anthropics/claude-code-action@v1.0.298'
